@@ -1,4 +1,4 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { desc, eq, like, or, sql } from "drizzle-orm";
 import { ensureDb, getDb } from "../../../db";
 import { pledges } from "../../../db/schema";
 import { FIRST_SUNDAY_DATE, FULL_PLEDGE_DEADLINE_LABEL, isFullPledgeDeadlinePassed, quoteSelection, SESSION_DATES } from "../../../lib/pledge-config";
@@ -28,22 +28,35 @@ export async function GET(request: Request) {
         ? Response.json({ pledge: { ...pledge, selectedDates: safeDates(pledge.selectedDates) } })
         : Response.json({ error: "Không tìm thấy pledge." }, { status: 404 });
     }
-    const rows = await getDb().select({ name: pledges.name, plan: pledges.plan, selectedDates: pledges.selectedDates, seatCount: pledges.seatCount, status: pledges.status }).from(pledges).orderBy(desc(pledges.createdAt)).limit(100);
+    const rows = await getDb()
+      .select({ name: pledges.name, plan: pledges.plan, selectedDates: pledges.selectedDates, status: pledges.status })
+      .from(pledges)
+      // Dates are stored as quoted strings in a JSON array.
+      .where(or(...SESSION_DATES.map(({ value }) => like(pledges.selectedDates, `%"${value}"%`))))
+      .orderBy(desc(pledges.createdAt))
+      .limit(100);
     const dates = Object.fromEntries([...ALLOWED_DATES].map(date => [date, 0]));
     const participants = Object.fromEntries([...ALLOWED_DATES].map(date => [date, [] as Array<{ name: string; plan: string }>]));
-    let totalCommitted = 0, reportedPayments = 0;
+    const recent: Array<{ name: string; plan: string; seatCount: number }> = [];
+    let totalPledges = 0;
+    let totalCommitted = 0;
+    let reportedPayments = 0;
     for (const row of rows) {
-      const booked = row.status === "reported" || row.status === "confirmed";
-      if (booked) {
-        for (const date of safeDates(row.selectedDates)) if (date in dates) {
-          dates[date] += 1;
-          participants[date].push({ name: publicName(row.name), plan: row.plan });
-        }
-        totalCommitted += row.seatCount;
-        reportedPayments += 1;
+      const activeDates = new Set(safeDates(row.selectedDates).filter(date => ALLOWED_DATES.has(date)));
+      if (activeDates.size === 0) continue;
+      totalPledges += 1;
+      if (row.status !== "reported" && row.status !== "confirmed") continue;
+
+      const name = publicName(row.name);
+      for (const date of activeDates) {
+        dates[date] += 1;
+        participants[date].push({ name, plan: row.plan });
       }
+      totalCommitted += activeDates.size;
+      reportedPayments += 1;
+      if (recent.length < 8) recent.push({ name, plan: row.plan, seatCount: activeDates.size });
     }
-    return Response.json({ stats: { totalPledges: rows.length, reportedPayments, totalCommitted, dates, participants, recent: rows.filter(row => row.status === "reported" || row.status === "confirmed").slice(0, 8).map(row => ({ name: publicName(row.name), plan: row.plan, seatCount: row.seatCount })) } });
+    return Response.json({ stats: { totalPledges, reportedPayments, totalCommitted, dates, participants, recent } });
   } catch (error) { return Response.json({ error: error instanceof Error ? error.message : "Không thể tải dữ liệu pledge." }, { status: 500 }); }
 }
 
