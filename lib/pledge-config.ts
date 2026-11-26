@@ -1,16 +1,15 @@
 export type Plan = "full" | "flex" | "dropin";
 
 export const SESSION_DATES = [
-  { value: "2026-11-01", day: "01" },
-  { value: "2026-11-08", day: "08" },
-  { value: "2026-11-15", day: "15" },
-  { value: "2026-11-22", day: "22" },
-  { value: "2026-11-29", day: "29" },
+  { value: "2026-12-06", day: "06" },
+  { value: "2026-12-13", day: "13" },
+  { value: "2026-12-20", day: "20" },
+  { value: "2026-12-27", day: "27" },
 ] as const;
 
 export const PLEDGE_TIME_ZONE = "Asia/Ho_Chi_Minh";
-export const FULL_PLEDGE_DEADLINE = "2026-11-05";
-export const FULL_PLEDGE_DEADLINE_LABEL = "00:00 05/11";
+export const FULL_PLEDGE_DEADLINE = "2026-12-05";
+export const FULL_PLEDGE_DEADLINE_LABEL = "00:00 05/12";
 export const FIRST_SUNDAY_DATE = SESSION_DATES.find(date => Number(date.day) <= 6)?.value ?? SESSION_DATES[0].value;
 
 const DROP_IN_PRICE = 75_000;
