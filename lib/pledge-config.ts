@@ -1,39 +1,87 @@
 export type Plan = "full" | "flex" | "dropin";
 
-export const SESSION_DATES = [
-  { value: "2026-12-06", day: "06" },
-  { value: "2026-12-13", day: "13" },
-  { value: "2026-12-20", day: "20" },
-  { value: "2026-12-27", day: "27" },
-] as const;
+export type PledgeMonth = {
+  key: string;
+  label: string;
+  dates: { value: string; day: string }[];
+  opensOn: string;
+  deadline: string;
+  fullPlanClosesOn: string;
+};
 
-export const PLEDGE_TIME_ZONE = "Asia/Ho_Chi_Minh";
-export const FULL_PLEDGE_DEADLINE = "2026-12-05";
-export const FULL_PLEDGE_DEADLINE_LABEL = "00:00 05/12";
-export const FIRST_SUNDAY_DATE = SESSION_DATES.find(date => Number(date.day) <= 6)?.value ?? SESSION_DATES[0].value;
-
+const PLEDGE_TIME_ZONE = "Asia/Ho_Chi_Minh";
+const DEADLINE_DAY = 5;
+const OPEN_DAYS_BEFORE_DEADLINE = 10;
 const DROP_IN_PRICE = 75_000;
 const FLEX_PRICE_PER_SESSION = 67_500;
 const FULL_PRICE_PER_SESSION = 65_000;
 
-function dateKeyInTimeZone(date: Date) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: PLEDGE_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
+const dayFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: PLEDGE_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+export function getPledgeToday(now = new Date()) {
+  const parts = dayFormatter.formatToParts(now);
   const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
   return `${values.year}-${values.month}-${values.day}`;
 }
 
-export function isFullPledgeDeadlinePassed(now = new Date()) {
-  return dateKeyInTimeZone(now) >= FULL_PLEDGE_DEADLINE;
+function utcDateKey(date: Date) {
+  return date.toISOString().slice(0, 10);
 }
 
-export function quoteSelection(sessionCount: number, fullPlanAvailable = true) {
-  if (sessionCount < 1 || sessionCount > SESSION_DATES.length) return null;
-  if (sessionCount === SESSION_DATES.length && fullPlanAvailable) {
+function getPledgeMonth(year: number, monthIndex: number): PledgeMonth {
+  const first = new Date(Date.UTC(year, monthIndex, 1));
+  const firstSunday = 1 + (7 - first.getUTCDay()) % 7;
+  const month = first.getUTCMonth();
+  const dates: PledgeMonth["dates"] = [];
+
+  for (let day = firstSunday; day <= 31; day += 7) {
+    const date = new Date(Date.UTC(year, monthIndex, day));
+    if (date.getUTCMonth() !== month) break;
+    const value = utcDateKey(date);
+    dates.push({ value, day: value.slice(8, 10) });
+  }
+
+  const deadline = utcDateKey(new Date(Date.UTC(year, monthIndex, DEADLINE_DAY)));
+  return {
+    key: utcDateKey(first).slice(0, 7),
+    label: `tháng ${month + 1}/${first.getUTCFullYear()}`,
+    dates,
+    opensOn: utcDateKey(new Date(Date.UTC(year, monthIndex, DEADLINE_DAY - OPEN_DAYS_BEFORE_DEADLINE))),
+    deadline,
+    fullPlanClosesOn: dates[0].value < deadline ? dates[0].value : deadline,
+  };
+}
+
+export function getPledgeCalendar(today: string) {
+  // Use UTC for date-only arithmetic. "Today" is already a Vietnam calendar date.
+  const current = new Date(`${today}T00:00:00Z`);
+  const year = current.getUTCFullYear();
+  const month = current.getUTCMonth();
+  const upcoming = getPledgeMonth(year, month + 1);
+  const activeMonth = today >= upcoming.opensOn ? month + 1 : month;
+  const primary = activeMonth === month + 1 ? upcoming : getPledgeMonth(year, month);
+  const previous = today < primary.dates[0].value ? getPledgeMonth(year, activeMonth - 1) : null;
+  return { primary, previous };
+}
+
+export function formatPledgeDate(date: string) {
+  return `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+}
+
+export function getVoteUnavailableReason(date: string, month: PledgeMonth, today: string) {
+  if (date <= today) return "past";
+  if (date === month.dates[0].value && today >= month.deadline) return "walkin";
+  return null;
+}
+
+export function quoteSelection(sessionCount: number, month: PledgeMonth, today: string) {
+  if (sessionCount < 1 || sessionCount > month.dates.length) return null;
+  if (sessionCount === month.dates.length && today < month.fullPlanClosesOn) {
     return {
       plan: "full" as const,
       name: "Trụ tháng",

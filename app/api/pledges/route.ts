@@ -1,9 +1,7 @@
 import { desc, eq, like, or, sql } from "drizzle-orm";
 import { ensureDb, getDb } from "../../../db";
 import { pledges } from "../../../db/schema";
-import { FIRST_SUNDAY_DATE, FULL_PLEDGE_DEADLINE_LABEL, isFullPledgeDeadlinePassed, quoteSelection, SESSION_DATES } from "../../../lib/pledge-config";
-
-const ALLOWED_DATES = new Set<string>(SESSION_DATES.map(date => date.value));
+import { getPledgeCalendar, getPledgeToday, getVoteUnavailableReason, quoteSelection } from "../../../lib/pledge-config";
 
 function safeDates(value: string) {
   try { const dates = JSON.parse(value); return Array.isArray(dates) ? dates.filter((date): date is string => typeof date === "string") : []; }
@@ -16,9 +14,10 @@ function publicName(name: string) {
 
 export async function GET(request: Request) {
   try {
-    await ensureDb();
-    const pledgeId = new URL(request.url).searchParams.get("id");
+    const params = new URL(request.url).searchParams;
+    const pledgeId = params.get("id");
     if (pledgeId) {
+      await ensureDb();
       const [pledge] = await getDb()
         .select({ id: pledges.id, reference: pledges.reference, plan: pledges.plan, selectedDates: pledges.selectedDates, amount: pledges.amount, status: pledges.status })
         .from(pledges)
@@ -28,21 +27,30 @@ export async function GET(request: Request) {
         ? Response.json({ pledge: { ...pledge, selectedDates: safeDates(pledge.selectedDates) } })
         : Response.json({ error: "Không tìm thấy pledge." }, { status: 404 });
     }
+    const { primary, previous } = getPledgeCalendar(getPledgeToday());
+    const requestedMonth = params.get("month");
+    const month = requestedMonth === null
+      ? primary
+      : [primary, previous].find(period => period?.key === requestedMonth);
+    if (!month) return Response.json({ error: "Tháng này không có trong lịch đang hiển thị." }, { status: 404 });
+
+    const allowedDates = new Set(month.dates.map(date => date.value));
+    await ensureDb();
     const rows = await getDb()
       .select({ name: pledges.name, plan: pledges.plan, selectedDates: pledges.selectedDates, status: pledges.status })
       .from(pledges)
       // Dates are stored as quoted strings in a JSON array.
-      .where(or(...SESSION_DATES.map(({ value }) => like(pledges.selectedDates, `%"${value}"%`))))
+      .where(or(...month.dates.map(({ value }) => like(pledges.selectedDates, `%"${value}"%`))))
       .orderBy(desc(pledges.createdAt))
       .limit(100);
-    const dates = Object.fromEntries([...ALLOWED_DATES].map(date => [date, 0]));
-    const participants = Object.fromEntries([...ALLOWED_DATES].map(date => [date, [] as Array<{ name: string; plan: string }>]));
+    const dates = Object.fromEntries([...allowedDates].map(date => [date, 0]));
+    const participants = Object.fromEntries([...allowedDates].map(date => [date, [] as Array<{ name: string; plan: string }>]));
     const recent: Array<{ name: string; plan: string; seatCount: number }> = [];
     let totalPledges = 0;
     let totalCommitted = 0;
     let reportedPayments = 0;
     for (const row of rows) {
-      const activeDates = new Set(safeDates(row.selectedDates).filter(date => ALLOWED_DATES.has(date)));
+      const activeDates = new Set(safeDates(row.selectedDates).filter(date => allowedDates.has(date)));
       if (activeDates.size === 0) continue;
       totalPledges += 1;
       if (row.status !== "reported" && row.status !== "confirmed") continue;
@@ -62,17 +70,35 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    await ensureDb();
-    const body = await request.json() as { name?: string; contact?: string; selectedDates?: string[] };
-    const name = body.name?.trim() ?? "", contact = body.contact?.trim() ?? "";
-    const selectedDates = Array.isArray(body.selectedDates) ? [...new Set(body.selectedDates.filter(date => ALLOWED_DATES.has(date)))] : [];
-    const deadlinePassed = isFullPledgeDeadlinePassed();
-    const quote = quoteSelection(selectedDates.length, !deadlinePassed);
+    const body = await request.json() as { name?: unknown; contact?: unknown; selectedDates?: unknown } | null;
+    const name = typeof body?.name === "string" ? body.name.trim() : "";
+    const contact = typeof body?.contact === "string" ? body.contact.trim() : "";
     if (name.length < 2 || name.length > 60) return Response.json({ error: "Tên cần từ 2–60 ký tự." }, { status: 400 });
     if (contact.length > 100) return Response.json({ error: "Thông tin liên hệ quá dài." }, { status: 400 });
-    if (deadlinePassed && selectedDates.length === SESSION_DATES.length) return Response.json({ error: `Đăng ký Trụ tháng đã đóng từ ${FULL_PLEDGE_DEADLINE_LABEL}.` }, { status: 400 });
-    if (deadlinePassed && selectedDates.includes(FIRST_SUNDAY_DATE)) return Response.json({ error: `Từ ${FULL_PLEDGE_DEADLINE_LABEL}, Chủ nhật đầu tiên chỉ nhận vãng lai tại sân.` }, { status: 400 });
+
+    const requestedDates: unknown[] = Array.isArray(body?.selectedDates) ? body.selectedDates : [];
+    if (requestedDates.length === 0 || !requestedDates.every((date): date is string => typeof date === "string")) {
+      return Response.json({ error: "Hãy chọn ít nhất một Chủ nhật hợp lệ." }, { status: 400 });
+    }
+    const selectedDates = [...new Set(requestedDates)];
+    const today = getPledgeToday();
+    const { primary, previous } = getPledgeCalendar(today);
+    const month = [primary, previous].find(period => period?.key === selectedDates[0].slice(0, 7));
+    if (!month || selectedDates.some(date => !month.dates.some(session => session.value === date))) {
+      return Response.json({ error: "Hãy chọn các Chủ nhật trong cùng một tháng đang hiển thị." }, { status: 400 });
+    }
+
+    const unavailable = selectedDates.map(date => getVoteUnavailableReason(date, month, today));
+    if (unavailable.includes("past")) {
+      return Response.json({ error: "Chỉ có thể đăng ký các buổi sau hôm nay." }, { status: 400 });
+    }
+    if (unavailable.includes("walkin")) {
+      return Response.json({ error: "Chủ nhật đầu tiên chỉ nhận vãng lai tại sân sau hạn chốt Trụ tháng." }, { status: 400 });
+    }
+    const quote = quoteSelection(selectedDates.length, month, today);
     if (!quote) return Response.json({ error: "Hãy chọn ít nhất một Chủ nhật hợp lệ." }, { status: 400 });
+
+    await ensureDb();
     const id = crypto.randomUUID(), reference = `SC${id.replaceAll("-", "").slice(0, 8).toUpperCase()}`;
     const [created] = await getDb().insert(pledges).values({ id, reference, name, contact, plan: quote.plan, selectedDates: JSON.stringify(selectedDates), seatCount: selectedDates.length, amount: quote.amount }).returning();
     return Response.json({ pledge: { ...created, selectedDates } }, { status: 201 });
