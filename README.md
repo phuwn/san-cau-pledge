@@ -180,7 +180,9 @@ Sổ dùng chung kết nối Neon nhưng có bảng riêng. Giữ các file dữ
 `work/` hoặc thư mục riêng ngoài Git. Mỗi bản ghi gồm ngày, số người lên sân, tên
 người đã ghi, các khoản thu chi theo VND và ghi chú. Dùng `waterCost: null` và
 `provisional: true` khi chưa có tiền nước. Chỉ ghi vào `paidAbsences` các trường
-hợp sổ xác nhận đã đóng hoặc đặt cọc.
+hợp sổ xác nhận đã đóng hoặc đặt cọc. Ghi tên người được miễn phí đã biết trong
+`freeAttendees` và ghi số suất vào `freeAttendeeCount` nếu sổ xác nhận. Dùng
+`freeAttendeeCount: null` khi chưa rõ số suất.
 
 ```json
 [
@@ -188,6 +190,8 @@ hợp sổ xác nhận đã đóng hoặc đặt cọc.
     "playedOn": "2026-01-04",
     "attendanceCount": 2,
     "attendees": ["Người chơi A", "Người chơi B"],
+    "freeAttendeeCount": 1,
+    "freeAttendees": ["Người chơi B"],
     "paidAbsenceCount": 1,
     "paidAbsences": [{"name": "Người chơi C", "note": "Đã đặt cọc"}],
     "revenue": 165000,

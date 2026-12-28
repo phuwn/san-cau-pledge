@@ -8,6 +8,8 @@ export const ledgerSessions = pgTable("ledger_sessions", {
   playedOn: date("played_on").primaryKey(),
   attendanceCount: integer("attendance_count").notNull(),
   attendees: jsonb("attendees").$type<string[]>().notNull(),
+  freeAttendeeCount: integer("free_attendee_count"),
+  freeAttendees: jsonb("free_attendees").$type<string[]>().notNull().default([]),
   paidAbsenceCount: integer("paid_absence_count"),
   paidAbsences: jsonb("paid_absences").$type<PaidAbsence[]>().notNull(),
   revenue: integer("revenue").notNull(),

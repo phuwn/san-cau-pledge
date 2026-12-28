@@ -9,6 +9,8 @@ type LedgerSession = {
   playedOn: string;
   attendanceCount: number;
   attendees: string[];
+  freeAttendeeCount: number | null;
+  freeAttendees: string[];
   paidAbsenceCount: number | null;
   paidAbsences: { name: string; note?: string }[];
   revenue: number;
@@ -62,6 +64,8 @@ export async function loadLedger(pageValue?: string) {
                'playedOn', s.played_on,
                'attendanceCount', s.attendance_count,
                'attendees', s.attendees,
+               'freeAttendeeCount', s.free_attendee_count,
+               'freeAttendees', s.free_attendees,
                'paidAbsenceCount', s.paid_absence_count,
                'paidAbsences', s.paid_absences,
                'revenue', s.revenue,

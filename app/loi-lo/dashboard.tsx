@@ -27,6 +27,8 @@ function SessionDetails({ session }: { session: LedgerMonth["sessions"][number] 
   const costs = sessionCosts(session);
   const attendees = Array.from(new Set(session.attendees)).sort(nameOrder.compare);
   const unnamedAttendees = session.attendanceCount - attendees.length;
+  const freeAttendees = Array.from(new Set(session.freeAttendees)).sort(nameOrder.compare);
+  const unnamedFreeAttendees = (session.freeAttendeeCount ?? freeAttendees.length) - freeAttendees.length;
   const unnamedAbsences = (session.paidAbsenceCount ?? 0) - session.paidAbsences.length;
   const amounts = [
     { label: "Thu", value: session.revenue },
@@ -61,7 +63,7 @@ function SessionDetails({ session }: { session: LedgerMonth["sessions"][number] 
           ))}
         </dl>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-3">
           <section>
             <h4 className="text-sm font-bold">Người lên sân</h4>
             {attendees.length > 0 && <ul className="mt-2 flex flex-wrap gap-1.5 text-sm">
@@ -69,6 +71,19 @@ function SessionDetails({ session }: { session: LedgerMonth["sessions"][number] 
             </ul>}
             {unnamedAttendees > 0 && <p className="mt-2 text-sm text-[#496357]">{unnamedAttendees} người chưa ghi tên.</p>}
             {session.attendanceCount === 0 && <p className="mt-2 text-sm text-[#496357]">Buổi này không có người lên sân.</p>}
+          </section>
+
+          <section>
+            <h4 className="text-sm font-bold">Được miễn phí</h4>
+            {freeAttendees.length > 0 && <ul className="mt-2 grid gap-y-1 text-sm">
+              {freeAttendees.map((name) => <li key={name}>{name}</li>)}
+            </ul>}
+            {unnamedFreeAttendees > 0 &&
+              <p className="mt-2 text-sm text-[#496357]">{unnamedFreeAttendees} suất miễn phí chưa ghi tên.</p>}
+            {session.freeAttendeeCount === 0 &&
+              <p className="mt-2 text-sm text-[#496357]">Không có suất miễn phí.</p>}
+            {session.freeAttendeeCount === null && freeAttendees.length === 0 &&
+              <p className="mt-2 text-sm text-[#496357]">Sổ chưa ghi nhận suất miễn phí.</p>}
           </section>
 
           <section>
@@ -85,62 +100,6 @@ function SessionDetails({ session }: { session: LedgerMonth["sessions"][number] 
         </div>
 
         {session.note && <p className="rounded-lg bg-[#f6f8f4] p-3 text-sm text-[#496357]">{session.note}</p>}
-      </div>
-    </details>
-  );
-}
-
-function MonthlyRoster({ sessions }: { sessions: LedgerMonth["sessions"] }) {
-  const attendance = new Map<string, string[]>();
-
-  for (const session of sessions) {
-    for (const name of new Set(session.attendees)) {
-      const dates = attendance.get(name) ?? [];
-      dates.push(dayLabel(session.playedOn));
-      attendance.set(name, dates);
-    }
-  }
-
-  return (
-    <details className="group/roster rounded-xl border border-[#dce5d8] bg-white">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-semibold hover:bg-[#f3f7f1] [&::-webkit-details-marker]:hidden">
-        Danh sách cả tháng
-        <span aria-hidden="true" className="text-[#496357] group-open/roster:rotate-180">⌄</span>
-      </summary>
-      <div className="grid gap-5 border-t border-[#e4ebe1] p-4 md:grid-cols-2">
-        <section>
-          <h3 className="font-bold">Người lên sân</h3>
-          {attendance.size ? <ul className="mt-2 grid gap-y-2 text-sm">
-            {Array.from(attendance).sort(([a], [b]) => nameOrder.compare(a, b)).map(([name, dates]) =>
-              <li key={name} className="flex flex-wrap justify-between gap-x-3 gap-y-1">
-                <span>{name}</span>
-                <span className="text-[#496357]">{dates.join(", ")}</span>
-              </li>,
-            )}
-          </ul> : <p className="mt-2 text-sm text-[#496357]">Sổ chưa có danh sách tên cho tháng này.</p>}
-          {sessions.some((session) => new Set(session.attendees).size < session.attendanceCount) &&
-            <p className="mt-3 text-sm text-[#496357]">Một số buổi chỉ ghi số người hoặc thiếu tên.</p>}
-        </section>
-
-        <section>
-          <h3 className="font-bold">Đã đóng tiền nhưng vắng</h3>
-          {sessions.some((session) => session.paidAbsences.length || session.paidAbsenceCount)
-            ? <ul className="mt-2 grid gap-y-2 text-sm">
-              {sessions.map((session) => {
-                const date = dayLabel(session.playedOn);
-                const unnamed = (session.paidAbsenceCount ?? 0) - session.paidAbsences.length;
-                return [
-                  ...session.paidAbsences.map(({ name, note }, index) =>
-                    <li key={`${session.playedOn}-${index}`}>
-                      {name} <span className="text-[#496357]">· {date}{note && ` · ${note}`}</span>
-                    </li>,
-                  ),
-                  unnamed > 0 && <li key={`${session.playedOn}-unnamed`}>{unnamed} người chưa ghi tên <span className="text-[#496357]">· {date}</span></li>,
-                ];
-              })}
-            </ul>
-            : <p className="mt-2 text-sm text-[#496357]">Sổ chưa ghi nhận trường hợp nào.</p>}
-        </section>
       </div>
     </details>
   );
@@ -171,8 +130,6 @@ function MonthDetails({ data }: { data: LedgerMonth }) {
             {data.sessions.map((session) => <SessionDetails key={session.playedOn} session={session} />)}
           </div>
         </section>
-
-        <MonthlyRoster sessions={data.sessions} />
       </div>
     </details>
   );

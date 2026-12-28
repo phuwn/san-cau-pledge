@@ -13,6 +13,12 @@ CREATE TABLE IF NOT EXISTS ledger_sessions (
   note text
 );
 
+ALTER TABLE ledger_sessions
+  ADD COLUMN IF NOT EXISTS free_attendees jsonb NOT NULL DEFAULT '[]'::jsonb
+    CHECK (jsonb_typeof(free_attendees) = 'array' AND attendees @> free_attendees),
+  ADD COLUMN IF NOT EXISTS free_attendee_count integer
+    CHECK (free_attendee_count BETWEEN jsonb_array_length(free_attendees) AND attendance_count);
+
 CREATE TABLE IF NOT EXISTS ledger_access_sessions (
   token_hash text PRIMARY KEY,
   expires_at timestamptz NOT NULL
