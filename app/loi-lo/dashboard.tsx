@@ -110,10 +110,12 @@ function SessionDetails({ session }: { session: LedgerMonth["sessions"][number] 
 
           <section>
             <h4 className="text-sm font-bold">Đã đóng tiền nhưng vắng</h4>
-            {session.paidAbsences.length > 0 && <ul className="mt-2 grid gap-y-1 text-sm">
-              {session.paidAbsences.map(({ name, note }, index) =>
-                <li key={`${name}-${index}`}>{name}{note && <span className="text-[#496357]"> · {note}</span>}</li>,
-              )}
+            {session.paidAbsences.length > 0 && <ul className="mt-2 flex flex-wrap gap-1.5 text-sm">
+              {session.paidAbsences.map(({ name, note }, index) => (
+                <li key={`${name}-${index}`} className={`${badgeClass} ${badgeColors.unknown}`}>
+                  {name}{note && <span className="text-[#496357]"> · {note}</span>}
+                </li>
+              ))}
             </ul>}
             {unnamedAbsences > 0 && <p className="mt-2 text-sm text-[#496357]">{unnamedAbsences} người chưa ghi tên.</p>}
             {session.paidAbsences.length === 0 && unnamedAbsences === 0 &&
