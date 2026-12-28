@@ -1,0 +1,110 @@
+import { sql } from "drizzle-orm";
+import { getDb } from "@/db";
+import { ledgerSessions } from "@/db/ledger-schema";
+import { hasLedgerAccess } from "./access";
+
+const pageSize = 10;
+
+type LedgerSession = {
+  playedOn: string;
+  attendanceCount: number;
+  attendees: string[];
+  paidAbsenceCount: number | null;
+  paidAbsences: { name: string; note?: string }[];
+  revenue: number;
+  courtCost: number;
+  shuttleCost: number;
+  waterCost: number | null;
+  otherCost: number;
+  provisional: boolean;
+  note: string | null;
+};
+
+export function sessionCosts(session: LedgerSession) {
+  return session.courtCost + session.shuttleCost + (session.waterCost ?? 0) + session.otherCost;
+}
+
+export async function loadLedger(pageValue?: string) {
+  if (!await hasLedgerAccess()) return null;
+
+  const parsedPage = Number(pageValue);
+  const page = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+  const result = await getDb().execute<{
+    page: number;
+    month_count: number;
+    session_count: number;
+    revenue: string;
+    costs: string;
+    provisional: boolean;
+    sessions: LedgerSession[];
+  }>(sql`
+    WITH totals AS (
+      SELECT count(DISTINCT date_trunc('month', played_on))::int AS month_count,
+             count(*)::int AS session_count,
+             coalesce(sum(revenue), 0) AS revenue,
+             coalesce(sum(court_cost::bigint + shuttle_cost + coalesce(water_cost, 0) + other_cost), 0) AS costs,
+             coalesce(bool_or(provisional), false) AS provisional
+      FROM ${ledgerSessions}
+    ), pagination AS (
+      SELECT least(${page}::bigint, greatest(1, (month_count + ${pageSize} - 1) / ${pageSize}))::int AS page
+      FROM totals
+    ), months AS (
+      SELECT date_trunc('month', played_on)::date AS first_day
+      FROM ${ledgerSessions}
+      GROUP BY first_day
+      ORDER BY first_day DESC
+      LIMIT ${pageSize}
+      OFFSET (SELECT (page - 1) * ${pageSize} FROM pagination)
+    )
+    SELECT totals.*, pagination.page,
+           coalesce((
+             SELECT jsonb_agg(jsonb_build_object(
+               'playedOn', s.played_on,
+               'attendanceCount', s.attendance_count,
+               'attendees', s.attendees,
+               'paidAbsenceCount', s.paid_absence_count,
+               'paidAbsences', s.paid_absences,
+               'revenue', s.revenue,
+               'courtCost', s.court_cost,
+               'shuttleCost', s.shuttle_cost,
+               'waterCost', s.water_cost,
+               'otherCost', s.other_cost,
+               'provisional', s.provisional,
+               'note', s.note
+             ) ORDER BY s.played_on DESC)
+             FROM months
+             JOIN ${ledgerSessions} s
+               ON s.played_on >= months.first_day
+              AND s.played_on < months.first_day + interval '1 month'
+           ), '[]'::jsonb) AS sessions
+    FROM totals CROSS JOIN pagination
+  `);
+  const [row] = result.rows;
+
+  const months = new Map<string, LedgerSession[]>();
+  for (const session of row.sessions) {
+    const month = session.playedOn.slice(0, 7);
+    const sessions = months.get(month) ?? [];
+    sessions.push(session);
+    months.set(month, sessions);
+  }
+
+  return {
+    revenue: Number(row.revenue),
+    costs: Number(row.costs),
+    provisional: row.provisional,
+    sessionCount: row.session_count,
+    page: row.page,
+    pageCount: Math.ceil(row.month_count / pageSize),
+    months: Array.from(months, ([month, sessions]) => ({
+      month,
+      sessions,
+      revenue: sessions.reduce((sum, session) => sum + session.revenue, 0),
+      costs: sessions.reduce((sum, session) => sum + sessionCosts(session), 0),
+      provisional: sessions.some((session) => session.provisional),
+    })),
+  };
+}
+
+export type Ledger = NonNullable<Awaited<ReturnType<typeof loadLedger>>>;
+export type LedgerMonth = Ledger["months"][number];

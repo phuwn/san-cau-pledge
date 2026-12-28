@@ -1,0 +1,25 @@
+CREATE TABLE IF NOT EXISTS ledger_sessions (
+  played_on date PRIMARY KEY,
+  attendance_count integer NOT NULL CHECK (attendance_count >= 0),
+  attendees jsonb NOT NULL CHECK (jsonb_typeof(attendees) = 'array' AND jsonb_array_length(attendees) <= attendance_count),
+  paid_absence_count integer CHECK (paid_absence_count >= 0),
+  paid_absences jsonb NOT NULL CHECK (jsonb_typeof(paid_absences) = 'array' AND (paid_absence_count IS NULL OR jsonb_array_length(paid_absences) <= paid_absence_count)),
+  revenue integer NOT NULL CHECK (revenue >= 0),
+  court_cost integer NOT NULL CHECK (court_cost >= 0),
+  shuttle_cost integer NOT NULL CHECK (shuttle_cost >= 0),
+  water_cost integer CHECK (water_cost >= 0),
+  other_cost integer NOT NULL CHECK (other_cost >= 0),
+  provisional boolean NOT NULL CHECK (provisional OR water_cost IS NOT NULL),
+  note text
+);
+
+CREATE TABLE IF NOT EXISTS ledger_access_sessions (
+  token_hash text PRIMARY KEY,
+  expires_at timestamptz NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ledger_login_limits (
+  client_key text PRIMARY KEY,
+  attempts integer NOT NULL,
+  expires_at timestamptz NOT NULL
+);

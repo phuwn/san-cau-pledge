@@ -168,3 +168,42 @@ The portable build runs Vinext directly without a host `timeout` command. The ma
 
 - [vinext Documentation](https://github.com/cloudflare/vinext)
 - [Drizzle D1 Guide](https://orm.drizzle.team/docs/get-started/d1-new)
+
+## Sổ lời/lỗ
+
+Trang nội bộ `/loi-lo` yêu cầu mật khẩu. Đặt `LEDGER_PASSWORD` dưới dạng biến môi
+trường bí mật trên Vercel hoặc trong `.env.local` khi chạy trên máy. Phiên xem hết
+hạn sau 12 giờ. Nút **Khóa sổ** kết thúc phiên ngay. Đổi mật khẩu làm mất hiệu lực
+các phiên đã cấp bằng mật khẩu cũ.
+
+Sổ dùng chung kết nối Neon nhưng có bảng riêng. Giữ các file dữ liệu trong
+`work/` hoặc thư mục riêng ngoài Git. Mỗi bản ghi gồm ngày, số người lên sân, tên
+người đã ghi, các khoản thu chi theo VND và ghi chú. Dùng `waterCost: null` và
+`provisional: true` khi chưa có tiền nước. Chỉ ghi vào `paidAbsences` các trường
+hợp sổ xác nhận đã đóng hoặc đặt cọc.
+
+```json
+[
+  {
+    "playedOn": "2026-01-04",
+    "attendanceCount": 2,
+    "attendees": ["Người chơi A", "Người chơi B"],
+    "paidAbsenceCount": 1,
+    "paidAbsences": [{"name": "Người chơi C", "note": "Đã đặt cọc"}],
+    "revenue": 165000,
+    "courtCost": 320000,
+    "shuttleCost": 78000,
+    "waterCost": null,
+    "provisional": true
+  }
+]
+```
+
+Kiểm tra file rồi nhập vào Neon bằng Node.js. Chọn `DATABASE_URL` của môi trường
+cần nhập trước khi chạy. Lệnh tạo các bảng của sổ nếu cần và cập nhật lại ngày
+đã có mà không tạo bản trùng.
+
+```sh
+node scripts/import-ledger.mjs work/loi-lo.json --check
+node --env-file-if-exists=.env.local scripts/import-ledger.mjs work/loi-lo.json
+```
