@@ -182,7 +182,9 @@ người đã ghi, các khoản thu chi theo VND và ghi chú. Dùng `waterCost:
 `provisional: true` khi chưa có tiền nước. Chỉ ghi vào `paidAbsences` các trường
 hợp sổ xác nhận đã đóng hoặc đặt cọc. Ghi tên người được miễn phí đã biết trong
 `freeAttendees` và ghi số suất vào `freeAttendeeCount` nếu sổ xác nhận. Dùng
-`freeAttendeeCount: null` khi chưa rõ số suất.
+`freeAttendeeCount: null` khi chưa rõ số suất. Dùng `attendeePlans` để ghi
+hạng theo buổi cho các tên đã rõ trong `attendees`. Hạng hợp lệ gồm `full`
+(Trụ tháng), `dropin` (Vãng lai) và `flex` (Lịch linh hoạt).
 
 ```json
 [
@@ -190,6 +192,7 @@ hợp sổ xác nhận đã đóng hoặc đặt cọc. Ghi tên người đư�
     "playedOn": "2026-01-04",
     "attendanceCount": 2,
     "attendees": ["Người chơi A", "Người chơi B"],
+    "attendeePlans": {"Người chơi A": "full", "Người chơi B": "dropin"},
     "freeAttendeeCount": 1,
     "freeAttendees": ["Người chơi B"],
     "paidAbsenceCount": 1,

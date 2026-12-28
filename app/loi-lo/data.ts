@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { ledgerSessions } from "@/db/ledger-schema";
+import type { Plan } from "@/lib/pledge-config";
 import { hasLedgerAccess } from "./access";
 
 const pageSize = 10;
@@ -9,6 +10,7 @@ type LedgerSession = {
   playedOn: string;
   attendanceCount: number;
   attendees: string[];
+  attendeePlans: Partial<Record<string, Plan>>;
   freeAttendeeCount: number | null;
   freeAttendees: string[];
   paidAbsenceCount: number | null;
@@ -64,6 +66,7 @@ export async function loadLedger(pageValue?: string) {
                'playedOn', s.played_on,
                'attendanceCount', s.attendance_count,
                'attendees', s.attendees,
+               'attendeePlans', s.attendee_plans,
                'freeAttendeeCount', s.free_attendee_count,
                'freeAttendees', s.free_attendees,
                'paidAbsenceCount', s.paid_absence_count,

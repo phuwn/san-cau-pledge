@@ -1,10 +1,36 @@
 import Link from "next/link";
+import { planName, type Plan } from "@/lib/pledge-config";
 import { lockLedger } from "./actions";
 import { sessionCosts, type Ledger, type LedgerMonth } from "./data";
 
 const currency = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" });
 const nameOrder = new Intl.Collator("vi");
 const linkClass = "rounded-lg border border-[#cbd9ce] bg-white px-4 py-2 font-semibold hover:bg-[#edf3eb]";
+
+const badgeColors = {
+  full: "border-[#bce5d0] bg-[#e5f6ee] text-[#154f39]",
+  dropin: "border-[#edc9e2] bg-[#faecf5] text-[#702650]",
+  flex: "border-[#eedca2] bg-[#fff5d8] text-[#624b10]",
+  unknown: "border-[#dce5d8] bg-white text-[#213c30]",
+} as const;
+const badgeOrder = ["full", "dropin", "flex", "unknown"] as const;
+const badgeClass = "rounded-lg border px-2 py-1";
+
+function NameBadges({ names, plans }: { names: string[]; plans?: Partial<Record<string, Plan>> }) {
+  return (
+    <ul className="mt-2 flex flex-wrap gap-1.5 text-sm">
+      {names.map((name) => {
+        const plan = plans && Object.hasOwn(plans, name) ? plans[name] : undefined;
+        const label = plan ? planName(plan) : "Chưa rõ hạng";
+        return (
+          <li key={name} className={`${badgeClass} ${badgeColors[plan ?? "unknown"]}`} title={plans ? label : undefined}>
+            {name}{plans && <span className="sr-only">, {label}</span>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 function dayLabel(date: string) {
   const [, month, day] = date.split("-");
@@ -66,18 +92,14 @@ function SessionDetails({ session }: { session: LedgerMonth["sessions"][number] 
         <div className="grid gap-4 md:grid-cols-3">
           <section>
             <h4 className="text-sm font-bold">Người lên sân</h4>
-            {attendees.length > 0 && <ul className="mt-2 flex flex-wrap gap-1.5 text-sm">
-              {attendees.map((name) => <li key={name} className="rounded-lg border border-[#dce5d8] px-2 py-1">{name}</li>)}
-            </ul>}
+            {attendees.length > 0 && <NameBadges names={attendees} plans={session.attendeePlans} />}
             {unnamedAttendees > 0 && <p className="mt-2 text-sm text-[#496357]">{unnamedAttendees} người chưa ghi tên.</p>}
             {session.attendanceCount === 0 && <p className="mt-2 text-sm text-[#496357]">Buổi này không có người lên sân.</p>}
           </section>
 
           <section>
             <h4 className="text-sm font-bold">Được miễn phí</h4>
-            {freeAttendees.length > 0 && <ul className="mt-2 grid gap-y-1 text-sm">
-              {freeAttendees.map((name) => <li key={name}>{name}</li>)}
-            </ul>}
+            {freeAttendees.length > 0 && <NameBadges names={freeAttendees} />}
             {unnamedFreeAttendees > 0 &&
               <p className="mt-2 text-sm text-[#496357]">{unnamedFreeAttendees} suất miễn phí chưa ghi tên.</p>}
             {session.freeAttendeeCount === 0 &&
@@ -125,8 +147,16 @@ function MonthDetails({ data }: { data: LedgerMonth }) {
         </div>
 
         <section aria-labelledby={`sessions-${data.month}`}>
-          <h3 id={`sessions-${data.month}`} className="mb-3 font-bold">Từng buổi</h3>
-          <div className="space-y-2">
+          <h3 id={`sessions-${data.month}`} className="font-bold">Từng buổi</h3>
+          {data.sessions.some((session) => session.attendees.length > 0) &&
+            <ul aria-label="Màu hạng người lên sân" className="mt-2 flex flex-wrap gap-1.5 text-xs">
+              {badgeOrder.map((plan) => (
+                <li key={plan} className={`${badgeClass} ${badgeColors[plan]}`}>
+                  {plan === "unknown" ? "Chưa rõ hạng" : planName(plan)}
+                </li>
+              ))}
+            </ul>}
+          <div className="mt-3 space-y-2">
             {data.sessions.map((session) => <SessionDetails key={session.playedOn} session={session} />)}
           </div>
         </section>

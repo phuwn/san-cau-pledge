@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS ledger_sessions (
 );
 
 ALTER TABLE ledger_sessions
+  ADD COLUMN IF NOT EXISTS attendee_plans jsonb NOT NULL DEFAULT '{}'::jsonb
+    CHECK (jsonb_typeof(attendee_plans) = 'object'),
   ADD COLUMN IF NOT EXISTS free_attendees jsonb NOT NULL DEFAULT '[]'::jsonb
     CHECK (jsonb_typeof(free_attendees) = 'array' AND attendees @> free_attendees),
   ADD COLUMN IF NOT EXISTS free_attendee_count integer
