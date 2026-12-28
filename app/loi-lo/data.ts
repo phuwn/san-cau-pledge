@@ -14,7 +14,7 @@ type LedgerSession = {
   freeAttendeeCount: number | null;
   freeAttendees: string[];
   paidAbsenceCount: number | null;
-  paidAbsences: { name: string; note?: string }[];
+  paidAbsences: (typeof ledgerSessions.$inferSelect)["paidAbsences"];
   revenue: number;
   courtCost: number;
   shuttleCost: number;

@@ -180,7 +180,8 @@ Sổ dùng chung kết nối Neon nhưng có bảng riêng. Giữ các file dữ
 `work/` hoặc thư mục riêng ngoài Git. Mỗi bản ghi gồm ngày, số người lên sân, tên
 người đã ghi, các khoản thu chi theo VND và ghi chú. Dùng `waterCost: null` và
 `provisional: true` khi chưa có tiền nước. Chỉ ghi vào `paidAbsences` các trường
-hợp sổ xác nhận đã đóng hoặc đặt cọc. Ghi tên người được miễn phí đã biết trong
+hợp sổ xác nhận đã đóng hoặc đặt cọc. Dùng trường `plan` của từng mục
+khi đã rõ hạng. Ghi tên người được miễn phí đã biết trong
 `freeAttendees` và ghi số suất vào `freeAttendeeCount` nếu sổ xác nhận. Dùng
 `freeAttendeeCount: null` khi chưa rõ số suất. Dùng `attendeePlans` để ghi
 hạng theo buổi cho các tên đã rõ trong `attendees`. Hạng hợp lệ gồm `full`
@@ -196,7 +197,7 @@ hạng theo buổi cho các tên đã rõ trong `attendees`. Hạng hợp lệ g
     "freeAttendeeCount": 1,
     "freeAttendees": ["Người chơi B"],
     "paidAbsenceCount": 1,
-    "paidAbsences": [{"name": "Người chơi C", "note": "Đã đặt cọc"}],
+    "paidAbsences": [{"name": "Người chơi C", "plan": "dropin", "note": "Đã đặt cọc"}],
     "revenue": 165000,
     "courtCost": 320000,
     "shuttleCost": 78000,

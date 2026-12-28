@@ -16,18 +16,26 @@ const badgeColors = {
 const badgeOrder = ["full", "dropin", "flex", "unknown"] as const;
 const badgeClass = "rounded-lg border px-2 py-1";
 
+function NameBadge({ name, plan, showPlan = false }: { name: string; plan?: Plan; showPlan?: boolean }) {
+  const label = plan ? planName(plan) : "Chưa rõ hạng";
+  return (
+    <li className={`${badgeClass} ${badgeColors[plan ?? "unknown"]}`} title={showPlan ? label : undefined}>
+      {name}{(showPlan || plan) && <span className="sr-only">, {label}</span>}
+    </li>
+  );
+}
+
 function NameBadges({ names, plans }: { names: string[]; plans?: Partial<Record<string, Plan>> }) {
   return (
     <ul className="mt-2 flex flex-wrap gap-1.5 text-sm">
-      {names.map((name) => {
-        const plan = plans && Object.hasOwn(plans, name) ? plans[name] : undefined;
-        const label = plan ? planName(plan) : "Chưa rõ hạng";
-        return (
-          <li key={name} className={`${badgeClass} ${badgeColors[plan ?? "unknown"]}`} title={plans ? label : undefined}>
-            {name}{plans && <span className="sr-only">, {label}</span>}
-          </li>
-        );
-      })}
+      {names.map((name) => (
+        <NameBadge
+          key={name}
+          name={name}
+          plan={plans && Object.hasOwn(plans, name) ? plans[name] : undefined}
+          showPlan={Boolean(plans)}
+        />
+      ))}
     </ul>
   );
 }
@@ -55,6 +63,7 @@ function SessionDetails({ session }: { session: LedgerMonth["sessions"][number] 
   const unnamedAttendees = session.attendanceCount - attendees.length;
   const freeAttendees = Array.from(new Set(session.freeAttendees)).sort(nameOrder.compare);
   const unnamedFreeAttendees = (session.freeAttendeeCount ?? freeAttendees.length) - freeAttendees.length;
+  const absenceNotes = session.paidAbsences.filter(({ note }) => note);
   const unnamedAbsences = (session.paidAbsenceCount ?? 0) - session.paidAbsences.length;
   const amounts = [
     { label: "Thu", value: session.revenue },
@@ -111,11 +120,12 @@ function SessionDetails({ session }: { session: LedgerMonth["sessions"][number] 
           <section>
             <h4 className="text-sm font-bold">Đã đóng tiền nhưng vắng</h4>
             {session.paidAbsences.length > 0 && <ul className="mt-2 flex flex-wrap gap-1.5 text-sm">
-              {session.paidAbsences.map(({ name, note }, index) => (
-                <li key={`${name}-${index}`} className={`${badgeClass} ${badgeColors.unknown}`}>
-                  {name}{note && <span className="text-[#496357]"> · {note}</span>}
-                </li>
+              {session.paidAbsences.map(({ name, plan }, index) => (
+                <NameBadge key={`${name}-${index}`} name={name} plan={plan} />
               ))}
+            </ul>}
+            {absenceNotes.length > 0 && <ul className="mt-2 grid gap-y-1 text-sm text-[#496357]">
+              {absenceNotes.map(({ name, note }, index) => <li key={`${name}-${index}`}>{name} · {note}</li>)}
             </ul>}
             {unnamedAbsences > 0 && <p className="mt-2 text-sm text-[#496357]">{unnamedAbsences} người chưa ghi tên.</p>}
             {session.paidAbsences.length === 0 && unnamedAbsences === 0 &&
@@ -151,7 +161,7 @@ function MonthDetails({ data }: { data: LedgerMonth }) {
         <section aria-labelledby={`sessions-${data.month}`}>
           <h3 id={`sessions-${data.month}`} className="font-bold">Từng buổi</h3>
           {data.sessions.some((session) => session.attendees.length > 0) &&
-            <ul aria-label="Màu hạng người lên sân" className="mt-2 flex flex-wrap gap-1.5 text-xs">
+            <ul aria-label="Màu hạng người chơi" className="mt-2 flex flex-wrap gap-1.5 text-xs">
               {badgeOrder.map((plan) => (
                 <li key={plan} className={`${badgeClass} ${badgeColors[plan]}`}>
                   {plan === "unknown" ? "Chưa rõ hạng" : planName(plan)}
