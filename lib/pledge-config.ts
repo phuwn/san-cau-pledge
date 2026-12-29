@@ -1,3 +1,5 @@
+import { rates } from "./ledger-fees.mjs";
+
 export type Plan = "full" | "flex" | "dropin";
 
 export type PledgeMonth = {
@@ -12,9 +14,9 @@ export type PledgeMonth = {
 const PLEDGE_TIME_ZONE = "Asia/Ho_Chi_Minh";
 const DEADLINE_DAY = 5;
 const OPEN_DAYS_BEFORE_DEADLINE = 10;
-const DROP_IN_PRICE = 75_000;
-const FLEX_PRICE_PER_SESSION = 67_500;
-const FULL_PRICE_PER_SESSION = 65_000;
+const DROP_IN_PRICE = rates.dropin;
+const FLEX_PRICE_PER_SESSION = rates.flex;
+const FULL_PRICE_PER_SESSION = rates.full;
 
 const dayFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: PLEDGE_TIME_ZONE,

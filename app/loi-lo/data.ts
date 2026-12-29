@@ -1,3 +1,4 @@
+import { rates } from "@/lib/ledger-fees.mjs";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { ledgerSessions } from "@/db/ledger-schema";
@@ -44,10 +45,34 @@ export async function loadLedger(pageValue?: string) {
     sessions: LedgerSession[];
     month_expenses: Record<string, { amount: number; note: string }>;
   }>(sql`
-    WITH totals AS (
+    -- Start every chargeable seat at the drop-in price, then apply plan discounts.
+    -- Include every month in the total, but only send names for the requested page.
+    WITH priced AS (
+      SELECT s.*,
+        (s.attendance_count - coalesce(s.free_attendee_count, jsonb_array_length(s.free_attendees))
+          + coalesce(s.paid_absence_count, fees.absent)) * ${rates.dropin}::bigint
+          + fees.adjustment AS calculated_revenue
+      FROM ${ledgerSessions} s
+      CROSS JOIN LATERAL (
+        SELECT coalesce(sum(qty) FILTER (WHERE absent), 0)::bigint AS absent,
+               coalesce(sum(qty * CASE plan
+                 WHEN 'full' THEN ${rates.full - rates.dropin}::bigint
+                 WHEN 'flex' THEN ${rates.flex - rates.dropin}::bigint
+                 ELSE 0 END), 0)::bigint AS adjustment
+        FROM (
+          SELECT s.attendee_plans ->> person AS plan,
+                 coalesce((s.attendee_group_sizes ->> person)::int, 1)
+                   - (s.free_attendees ? person)::int AS qty, false AS absent
+          FROM jsonb_array_elements_text(s.attendees) AS people(person)
+          UNION ALL
+          SELECT entry ->> 'plan', coalesce((entry ->> 'count')::int, 1), true
+          FROM jsonb_array_elements(s.paid_absences) AS missing(entry)
+        ) seats
+      ) fees
+    ), totals AS (
       SELECT count(DISTINCT date_trunc('month', played_on))::int AS month_count,
              count(*)::int AS session_count,
-             coalesce(sum(revenue), 0) AS revenue,
+             coalesce(sum(calculated_revenue), 0) AS revenue,
              coalesce(sum(court_cost::bigint + shuttle_cost + coalesce(water_cost, 0) + other_cost), 0) + coalesce((
                SELECT sum(n.expense_amount)
                FROM ledger_month_notes n
@@ -57,7 +82,7 @@ export async function loadLedger(pageValue?: string) {
                )
              ), 0) AS costs,
              coalesce(bool_or(provisional), false) AS provisional
-      FROM ${ledgerSessions}
+      FROM priced
     ), pagination AS (
       SELECT least(${page}::bigint, greatest(1, (month_count + ${pageSize} - 1) / ${pageSize}))::int AS page
       FROM totals
@@ -81,7 +106,7 @@ export async function loadLedger(pageValue?: string) {
                'freeAttendees', s.free_attendees,
                'paidAbsenceCount', s.paid_absence_count,
                'paidAbsences', s.paid_absences,
-               'revenue', s.revenue,
+               'revenue', s.calculated_revenue,
                'courtCost', s.court_cost,
                'shuttleCost', s.shuttle_cost,
                'waterCost', s.water_cost,
@@ -90,7 +115,7 @@ export async function loadLedger(pageValue?: string) {
                'note', s.note
              ) ORDER BY s.played_on DESC)
              FROM months
-             JOIN ${ledgerSessions} s
+             JOIN priced s
                ON s.played_on >= months.first_day
               AND s.played_on < months.first_day + interval '1 month'
            ), '[]'::jsonb) AS sessions,

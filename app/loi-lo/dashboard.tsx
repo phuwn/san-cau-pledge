@@ -1,3 +1,4 @@
+import { rates, sessionFees } from "@/lib/ledger-fees.mjs";
 import Link from "next/link";
 import { planName, type Plan } from "@/lib/pledge-config";
 import { lockLedger } from "./actions";
@@ -13,7 +14,7 @@ const badgeColors = {
   flex: "border-[#eedca2] bg-[#fff5d8] text-[#624b10]",
   unknown: "border-[#dce5d8] bg-white text-[#213c30]",
 } as const;
-const badgeOrder = ["full", "dropin", "flex", "unknown"] as const;
+const badgeOrder = ["full", "dropin", "flex"] as const;
 const badgeClass = "rounded-lg border px-2 py-1";
 
 function NameBadge({ name, plan, count = 1, showPlan = false }: { name: string; plan?: Plan; count?: number; showPlan?: boolean }) {
@@ -35,7 +36,7 @@ function NameBadges({ names, plans, groupSizes }: { names: string[]; plans?: Par
         <NameBadge
           key={name}
           name={name}
-          plan={plans && Object.hasOwn(plans, name) ? plans[name] : undefined}
+          plan={plans && Object.hasOwn(plans, name) ? plans[name] : "dropin"}
           count={groupSizes && Object.hasOwn(groupSizes, name) ? groupSizes[name] : undefined}
           showPlan={Boolean(plans)}
         />
@@ -64,13 +65,9 @@ function Amount({ value, signed = false }: { value: number; signed?: boolean }) 
 function SessionDetails({ session }: { session: LedgerMonth["sessions"][number] }) {
   const costs = sessionCosts(session);
   const attendees = Array.from(new Set(session.attendees)).sort(nameOrder.compare);
-  const unnamedAttendees = session.attendanceCount - attendees.reduce(
-    (count, name) => count + (Object.hasOwn(session.attendeeGroupSizes, name) ? session.attendeeGroupSizes[name] : 1), 0,
-  );
-  const freeAttendees = Array.from(new Set(session.freeAttendees)).sort(nameOrder.compare);
-  const unnamedFreeAttendees = (session.freeAttendeeCount ?? freeAttendees.length) - freeAttendees.length;
+  const { counts, unnamed, unnamedAbsent, unnamedFree } = sessionFees(session);
+  const freeAttendees = [...session.freeAttendees].sort(nameOrder.compare);
   const absenceNotes = session.paidAbsences.filter(({ note }) => note);
-  const unnamedAbsences = (session.paidAbsenceCount ?? 0) - session.paidAbsences.reduce((count, entry) => count + (entry.count ?? 1), 0);
   const amounts = [
     { label: "Thu", value: session.revenue },
     { label: "Tổng chi", value: costs },
@@ -104,19 +101,25 @@ function SessionDetails({ session }: { session: LedgerMonth["sessions"][number] 
           ))}
         </dl>
 
+        <ul aria-label="Suất thu tiền" className="flex flex-wrap gap-2 text-xs font-medium">
+          {(["full", "flex", "dropin"] as const).map(plan => counts[plan] > 0 && (
+            <li key={plan} className={badgeClass + " " + badgeColors[plan]}>
+              {planName(plan)} · {counts[plan]} × <Amount value={rates[plan]} />
+            </li>
+          ))}
+        </ul>
         <div className="grid gap-4 md:grid-cols-3">
           <section>
             <h4 className="text-sm font-bold">Người lên sân</h4>
             {attendees.length > 0 && <NameBadges names={attendees} plans={session.attendeePlans} groupSizes={session.attendeeGroupSizes} />}
-            {unnamedAttendees > 0 && <p className="mt-2 text-sm text-[#496357]">{unnamedAttendees} người chưa ghi tên.</p>}
+            {unnamed > 0 && <ul className="mt-2 text-sm"><NameBadge name="Chưa ghi tên" plan="dropin" count={unnamed} /></ul>}
             {session.attendanceCount === 0 && <p className="mt-2 text-sm text-[#496357]">Buổi này không có người lên sân.</p>}
           </section>
 
           <section>
             <h4 className="text-sm font-bold">Được miễn phí</h4>
-            {freeAttendees.length > 0 && <NameBadges names={freeAttendees} />}
-            {unnamedFreeAttendees > 0 &&
-              <p className="mt-2 text-sm text-[#496357]">{unnamedFreeAttendees} suất miễn phí chưa ghi tên.</p>}
+            {freeAttendees.length > 0 && <NameBadges names={freeAttendees} plans={session.attendeePlans} />}
+            {unnamedFree > 0 && <ul className="mt-2 text-sm"><NameBadge name="Chưa ghi tên" plan="dropin" count={unnamedFree} /></ul>}
             {session.freeAttendeeCount === 0 &&
               <p className="mt-2 text-sm text-[#496357]">Không có suất miễn phí.</p>}
             {session.freeAttendeeCount === null && freeAttendees.length === 0 &&
@@ -127,14 +130,14 @@ function SessionDetails({ session }: { session: LedgerMonth["sessions"][number] 
             <h4 className="text-sm font-bold">Đã đóng tiền nhưng vắng</h4>
             {session.paidAbsences.length > 0 && <ul className="mt-2 flex flex-wrap gap-1.5 text-sm">
               {session.paidAbsences.map(({ name, plan, count }, index) => (
-                <NameBadge key={`${name}-${index}`} name={name} plan={plan} count={count} />
+                <NameBadge key={`${name}-${index}`} name={name} plan={plan ?? "dropin"} count={count} />
               ))}
             </ul>}
             {absenceNotes.length > 0 && <ul className="mt-2 grid gap-y-1 text-sm text-[#496357]">
               {absenceNotes.map(({ name, note }, index) => <li key={`${name}-${index}`}>{name} · {note}</li>)}
             </ul>}
-            {unnamedAbsences > 0 && <p className="mt-2 text-sm text-[#496357]">{unnamedAbsences} người chưa ghi tên.</p>}
-            {session.paidAbsences.length === 0 && unnamedAbsences === 0 &&
+            {unnamedAbsent > 0 && <ul className="mt-2 text-sm"><NameBadge name="Chưa ghi tên" plan="dropin" count={unnamedAbsent} /></ul>}
+            {session.paidAbsences.length === 0 && unnamedAbsent === 0 &&
               <p className="mt-2 text-sm text-[#496357]">Sổ chưa ghi nhận trường hợp nào.</p>}
           </section>
         </div>
@@ -170,7 +173,7 @@ function MonthDetails({ data }: { data: LedgerMonth }) {
             <ul aria-label="Màu hạng người chơi" className="mt-2 flex flex-wrap gap-1.5 text-xs">
               {badgeOrder.map((plan) => (
                 <li key={plan} className={`${badgeClass} ${badgeColors[plan]}`}>
-                  {plan === "unknown" ? "Chưa rõ hạng" : planName(plan)}
+                  {planName(plan)}
                 </li>
               ))}
             </ul>}
