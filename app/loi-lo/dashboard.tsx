@@ -65,7 +65,7 @@ function Amount({ value, signed = false }: { value: number; signed?: boolean }) 
 function SessionDetails({ session }: { session: LedgerMonth["sessions"][number] }) {
   const costs = sessionCosts(session);
   const attendees = Array.from(new Set(session.attendees)).sort(nameOrder.compare);
-  const { counts, unnamed, unnamedAbsent, unnamedFree } = sessionFees(session);
+  const { unnamed, unnamedAbsent, unnamedFree } = sessionFees(session);
   const freeAttendees = [...session.freeAttendees].sort(nameOrder.compare);
   const absenceNotes = session.paidAbsences.filter(({ note }) => note);
   const amounts = [
@@ -101,13 +101,6 @@ function SessionDetails({ session }: { session: LedgerMonth["sessions"][number] 
           ))}
         </dl>
 
-        <ul aria-label="Suất thu tiền" className="flex flex-wrap gap-2 text-xs font-medium">
-          {(["full", "flex", "dropin"] as const).map(plan => counts[plan] > 0 && (
-            <li key={plan} className={badgeClass + " " + badgeColors[plan]}>
-              {planName(plan)} · {counts[plan]} × <Amount value={rates[plan]} />
-            </li>
-          ))}
-        </ul>
         <div className="grid gap-4 md:grid-cols-3">
           <section>
             <h4 className="text-sm font-bold">Người lên sân</h4>
@@ -170,10 +163,10 @@ function MonthDetails({ data }: { data: LedgerMonth }) {
         <section aria-labelledby={`sessions-${data.month}`}>
           <h3 id={`sessions-${data.month}`} className="font-bold">Từng buổi</h3>
           {data.sessions.some((session) => session.attendees.length > 0) &&
-            <ul aria-label="Màu hạng người chơi" className="mt-2 flex flex-wrap gap-1.5 text-xs">
+            <ul aria-label="Hạng người chơi và đơn giá mỗi buổi" className="mt-2 flex flex-wrap gap-1.5 text-xs">
               {badgeOrder.map((plan) => (
                 <li key={plan} className={`${badgeClass} ${badgeColors[plan]}`}>
-                  {planName(plan)}
+                  {planName(plan)} · <Amount value={rates[plan]} />
                 </li>
               ))}
             </ul>}
