@@ -10,6 +10,7 @@ type LedgerSession = {
   playedOn: string;
   attendanceCount: number;
   attendees: string[];
+  attendeeGroupSizes: Record<string, number>;
   attendeePlans: Partial<Record<string, Plan>>;
   freeAttendeeCount: number | null;
   freeAttendees: string[];
@@ -74,6 +75,7 @@ export async function loadLedger(pageValue?: string) {
                'playedOn', s.played_on,
                'attendanceCount', s.attendance_count,
                'attendees', s.attendees,
+               'attendeeGroupSizes', s.attendee_group_sizes,
                'attendeePlans', s.attendee_plans,
                'freeAttendeeCount', s.free_attendee_count,
                'freeAttendees', s.free_attendees,

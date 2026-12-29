@@ -20,17 +20,18 @@ if (option === "--check") {
     ...statements.map((statement) => sql.query(statement)),
     sql`
       INSERT INTO ledger_sessions (
-        played_on, attendance_count, attendees, attendee_plans, free_attendee_count, free_attendees,
+        played_on, attendance_count, attendees, attendee_group_sizes, attendee_plans, free_attendee_count, free_attendees,
         paid_absence_count, paid_absences,
         revenue, court_cost, shuttle_cost, water_cost, other_cost, provisional, note
       )
-      SELECT "playedOn", "attendanceCount", attendees, "attendeePlans", "freeAttendeeCount", "freeAttendees",
+      SELECT "playedOn", "attendanceCount", attendees, "attendeeGroupSizes", "attendeePlans", "freeAttendeeCount", "freeAttendees",
              "paidAbsenceCount", "paidAbsences",
              revenue, "courtCost", "shuttleCost", "waterCost", "otherCost", provisional, note
       FROM jsonb_to_recordset(${JSON.stringify(sessions)}::jsonb) AS data(
         "playedOn" date,
         "attendanceCount" integer,
         attendees jsonb,
+        "attendeeGroupSizes" jsonb,
         "attendeePlans" jsonb,
         "freeAttendeeCount" integer,
         "freeAttendees" jsonb,
@@ -47,6 +48,7 @@ if (option === "--check") {
       ON CONFLICT (played_on) DO UPDATE SET
         attendance_count = excluded.attendance_count,
         attendees = excluded.attendees,
+        attendee_group_sizes = excluded.attendee_group_sizes,
         attendee_plans = excluded.attendee_plans,
         free_attendee_count = excluded.free_attendee_count,
         free_attendees = excluded.free_attendees,

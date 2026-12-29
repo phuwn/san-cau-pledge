@@ -60,11 +60,13 @@ function Amount({ value, signed = false }: { value: number; signed?: boolean }) 
 function SessionDetails({ session }: { session: LedgerMonth["sessions"][number] }) {
   const costs = sessionCosts(session);
   const attendees = Array.from(new Set(session.attendees)).sort(nameOrder.compare);
-  const unnamedAttendees = session.attendanceCount - attendees.length;
+  const unnamedAttendees = session.attendanceCount - attendees.reduce(
+    (count, name) => count + (Object.hasOwn(session.attendeeGroupSizes, name) ? session.attendeeGroupSizes[name] : 1), 0,
+  );
   const freeAttendees = Array.from(new Set(session.freeAttendees)).sort(nameOrder.compare);
   const unnamedFreeAttendees = (session.freeAttendeeCount ?? freeAttendees.length) - freeAttendees.length;
   const absenceNotes = session.paidAbsences.filter(({ note }) => note);
-  const unnamedAbsences = (session.paidAbsenceCount ?? 0) - session.paidAbsences.length;
+  const unnamedAbsences = (session.paidAbsenceCount ?? 0) - session.paidAbsences.reduce((count, entry) => count + (entry.count ?? 1), 0);
   const amounts = [
     { label: "Thu", value: session.revenue },
     { label: "Tổng chi", value: costs },

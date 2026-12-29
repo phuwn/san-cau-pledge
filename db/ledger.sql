@@ -39,3 +39,7 @@ CREATE TABLE IF NOT EXISTS ledger_month_notes (
 
 ALTER TABLE ledger_month_notes
   ADD COLUMN IF NOT EXISTS expense_amount integer NOT NULL DEFAULT 0 CHECK (expense_amount >= 0);
+
+ALTER TABLE ledger_sessions
+  ADD COLUMN IF NOT EXISTS attendee_group_sizes jsonb NOT NULL DEFAULT '{}'::jsonb
+  CHECK (jsonb_typeof(attendee_group_sizes) = 'object');
