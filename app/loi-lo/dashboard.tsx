@@ -16,16 +16,19 @@ const badgeColors = {
 const badgeOrder = ["full", "dropin", "flex", "unknown"] as const;
 const badgeClass = "rounded-lg border px-2 py-1";
 
-function NameBadge({ name, plan, showPlan = false }: { name: string; plan?: Plan; showPlan?: boolean }) {
+function NameBadge({ name, plan, count = 1, showPlan = false }: { name: string; plan?: Plan; count?: number; showPlan?: boolean }) {
   const label = plan ? planName(plan) : "Chưa rõ hạng";
   return (
-    <li className={`${badgeClass} ${badgeColors[plan ?? "unknown"]}`} title={showPlan ? label : undefined}>
-      {name}{(showPlan || plan) && <span className="sr-only">, {label}</span>}
+    <li className="inline-flex items-center gap-1.5" title={showPlan ? label : undefined}>
+      {count > 1 && <span className="whitespace-nowrap font-medium tabular-nums text-[#496357]">{count} x</span>}
+      <span className={`${badgeClass} ${badgeColors[plan ?? "unknown"]}`}>
+        {name}{(showPlan || plan) && <span className="sr-only">, {label}</span>}
+      </span>
     </li>
   );
 }
 
-function NameBadges({ names, plans }: { names: string[]; plans?: Partial<Record<string, Plan>> }) {
+function NameBadges({ names, plans, groupSizes }: { names: string[]; plans?: Partial<Record<string, Plan>>; groupSizes?: Record<string, number> }) {
   return (
     <ul className="mt-2 flex flex-wrap gap-1.5 text-sm">
       {names.map((name) => (
@@ -33,6 +36,7 @@ function NameBadges({ names, plans }: { names: string[]; plans?: Partial<Record<
           key={name}
           name={name}
           plan={plans && Object.hasOwn(plans, name) ? plans[name] : undefined}
+          count={groupSizes && Object.hasOwn(groupSizes, name) ? groupSizes[name] : undefined}
           showPlan={Boolean(plans)}
         />
       ))}
@@ -103,7 +107,7 @@ function SessionDetails({ session }: { session: LedgerMonth["sessions"][number] 
         <div className="grid gap-4 md:grid-cols-3">
           <section>
             <h4 className="text-sm font-bold">Người lên sân</h4>
-            {attendees.length > 0 && <NameBadges names={attendees} plans={session.attendeePlans} />}
+            {attendees.length > 0 && <NameBadges names={attendees} plans={session.attendeePlans} groupSizes={session.attendeeGroupSizes} />}
             {unnamedAttendees > 0 && <p className="mt-2 text-sm text-[#496357]">{unnamedAttendees} người chưa ghi tên.</p>}
             {session.attendanceCount === 0 && <p className="mt-2 text-sm text-[#496357]">Buổi này không có người lên sân.</p>}
           </section>
@@ -122,8 +126,8 @@ function SessionDetails({ session }: { session: LedgerMonth["sessions"][number] 
           <section>
             <h4 className="text-sm font-bold">Đã đóng tiền nhưng vắng</h4>
             {session.paidAbsences.length > 0 && <ul className="mt-2 flex flex-wrap gap-1.5 text-sm">
-              {session.paidAbsences.map(({ name, plan }, index) => (
-                <NameBadge key={`${name}-${index}`} name={name} plan={plan} />
+              {session.paidAbsences.map(({ name, plan, count }, index) => (
+                <NameBadge key={`${name}-${index}`} name={name} plan={plan} count={count} />
               ))}
             </ul>}
             {absenceNotes.length > 0 && <ul className="mt-2 grid gap-y-1 text-sm text-[#496357]">
