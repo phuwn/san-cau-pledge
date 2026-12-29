@@ -14,6 +14,7 @@ type LedgerSession = {
   attendeePlans: Partial<Record<string, Plan>>;
   freeAttendeeCount: number | null;
   freeAttendees: string[];
+  pollVotes: { going: string[]; bringing: string[]; away: string[] } | null;
   paidAbsenceCount: number | null;
   paidAbsences: (typeof ledgerSessions.$inferSelect)["paidAbsences"];
   revenue: number;
@@ -79,6 +80,7 @@ export async function loadLedger(pageValue?: string) {
                'attendeePlans', s.attendee_plans,
                'freeAttendeeCount', s.free_attendee_count,
                'freeAttendees', s.free_attendees,
+               'pollVotes', s.poll_votes,
                'paidAbsenceCount', s.paid_absence_count,
                'paidAbsences', s.paid_absences,
                'revenue', s.revenue,

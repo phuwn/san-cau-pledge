@@ -63,6 +63,7 @@ function Amount({ value, signed = false }: { value: number; signed?: boolean }) 
 
 function SessionDetails({ session }: { session: LedgerMonth["sessions"][number] }) {
   const costs = sessionCosts(session);
+  const { pollVotes } = session;
   const attendees = Array.from(new Set(session.attendees)).sort(nameOrder.compare);
   const unnamedAttendees = session.attendanceCount - attendees.reduce(
     (count, name) => count + (Object.hasOwn(session.attendeeGroupSizes, name) ? session.attendeeGroupSizes[name] : 1), 0,
@@ -138,6 +139,22 @@ function SessionDetails({ session }: { session: LedgerMonth["sessions"][number] 
               <p className="mt-2 text-sm text-[#496357]">Sổ chưa ghi nhận trường hợp nào.</p>}
           </section>
         </div>
+
+        {pollVotes && <section className="rounded-lg border border-[#dce5d8] p-3">
+          <h4 className="text-sm font-bold">Bình chọn Messenger</h4>
+          <div className="mt-3 grid gap-4 md:grid-cols-3">
+            {([
+              ["going", "Chọn lên sân"],
+              ["bringing", "Chọn dẫn bạn"],
+              ["away", "Chọn nghỉ"],
+            ] as const).map(([key, label]) => (
+              <div key={key}>
+                <h5 className="text-sm font-semibold">{label} · {pollVotes[key].length}</h5>
+                {pollVotes[key].length > 0 && <NameBadges names={pollVotes[key]} />}
+              </div>
+            ))}
+          </div>
+        </section>}
 
         {session.note && <p className="rounded-lg bg-[#f6f8f4] p-3 text-sm text-[#496357]">{session.note}</p>}
       </div>

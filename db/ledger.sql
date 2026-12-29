@@ -43,3 +43,6 @@ ALTER TABLE ledger_month_notes
 ALTER TABLE ledger_sessions
   ADD COLUMN IF NOT EXISTS attendee_group_sizes jsonb NOT NULL DEFAULT '{}'::jsonb
   CHECK (jsonb_typeof(attendee_group_sizes) = 'object');
+
+ALTER TABLE ledger_sessions
+  ADD COLUMN IF NOT EXISTS poll_votes jsonb CHECK (jsonb_typeof(poll_votes) = 'object');

@@ -21,11 +21,11 @@ if (option === "--check") {
     sql`
       INSERT INTO ledger_sessions (
         played_on, attendance_count, attendees, attendee_group_sizes, attendee_plans, free_attendee_count, free_attendees,
-        paid_absence_count, paid_absences,
+        poll_votes, paid_absence_count, paid_absences,
         revenue, court_cost, shuttle_cost, water_cost, other_cost, provisional, note
       )
       SELECT "playedOn", "attendanceCount", attendees, "attendeeGroupSizes", "attendeePlans", "freeAttendeeCount", "freeAttendees",
-             "paidAbsenceCount", "paidAbsences",
+             "pollVotes", "paidAbsenceCount", "paidAbsences",
              revenue, "courtCost", "shuttleCost", "waterCost", "otherCost", provisional, note
       FROM jsonb_to_recordset(${JSON.stringify(sessions)}::jsonb) AS data(
         "playedOn" date,
@@ -35,6 +35,7 @@ if (option === "--check") {
         "attendeePlans" jsonb,
         "freeAttendeeCount" integer,
         "freeAttendees" jsonb,
+        "pollVotes" jsonb,
         "paidAbsenceCount" integer,
         "paidAbsences" jsonb,
         revenue integer,
@@ -52,6 +53,7 @@ if (option === "--check") {
         attendee_plans = excluded.attendee_plans,
         free_attendee_count = excluded.free_attendee_count,
         free_attendees = excluded.free_attendees,
+        poll_votes = excluded.poll_votes,
         paid_absence_count = excluded.paid_absence_count,
         paid_absences = excluded.paid_absences,
         revenue = excluded.revenue,
