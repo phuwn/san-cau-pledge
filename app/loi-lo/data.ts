@@ -41,6 +41,7 @@ export async function loadLedger(pageValue?: string) {
     costs: string;
     provisional: boolean;
     sessions: LedgerSession[];
+    month_notes: Record<string, string>;
   }>(sql`
     WITH totals AS (
       SELECT count(DISTINCT date_trunc('month', played_on))::int AS month_count,
@@ -83,7 +84,11 @@ export async function loadLedger(pageValue?: string) {
              JOIN ${ledgerSessions} s
                ON s.played_on >= months.first_day
               AND s.played_on < months.first_day + interval '1 month'
-           ), '[]'::jsonb) AS sessions
+           ), '[]'::jsonb) AS sessions,
+           coalesce((
+             SELECT jsonb_object_agg(to_char(n.month_start, 'YYYY-MM'), n.note)
+             FROM months JOIN ledger_month_notes n ON n.month_start = months.first_day
+           ), '{}'::jsonb) AS month_notes
     FROM totals CROSS JOIN pagination
   `);
   const [row] = result.rows;
@@ -106,6 +111,7 @@ export async function loadLedger(pageValue?: string) {
     months: Array.from(months, ([month, sessions]) => ({
       month,
       sessions,
+      note: row.month_notes[month],
       revenue: sessions.reduce((sum, session) => sum + session.revenue, 0),
       costs: sessions.reduce((sum, session) => sum + sessionCosts(session), 0),
       provisional: sessions.some((session) => session.provisional),

@@ -158,6 +158,11 @@ function MonthDetails({ data }: { data: LedgerMonth }) {
           <span>Chi <Amount value={data.costs} /></span>
         </div>
 
+        {data.note && <section className="rounded-xl border border-[#dce5d8] bg-[#f6f8f4] p-4">
+          <h3 className="font-bold">Ghi chú tháng</h3>
+          <p className="mt-2 whitespace-pre-line text-sm text-[#496357]">{data.note}</p>
+        </section>}
+
         <section aria-labelledby={`sessions-${data.month}`}>
           <h3 id={`sessions-${data.month}`} className="font-bold">Từng buổi</h3>
           {data.sessions.some((session) => session.attendees.length > 0) &&

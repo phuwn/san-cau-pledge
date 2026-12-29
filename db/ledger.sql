@@ -31,3 +31,8 @@ CREATE TABLE IF NOT EXISTS ledger_login_limits (
   attempts integer NOT NULL,
   expires_at timestamptz NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS ledger_month_notes (
+  month_start date PRIMARY KEY CHECK (extract(day from month_start) = 1),
+  note text NOT NULL CHECK (length(btrim(note)) > 0)
+);
