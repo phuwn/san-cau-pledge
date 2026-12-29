@@ -36,3 +36,6 @@ CREATE TABLE IF NOT EXISTS ledger_month_notes (
   month_start date PRIMARY KEY CHECK (extract(day from month_start) = 1),
   note text NOT NULL CHECK (length(btrim(note)) > 0)
 );
+
+ALTER TABLE ledger_month_notes
+  ADD COLUMN IF NOT EXISTS expense_amount integer NOT NULL DEFAULT 0 CHECK (expense_amount >= 0);

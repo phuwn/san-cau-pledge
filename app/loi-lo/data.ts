@@ -41,13 +41,20 @@ export async function loadLedger(pageValue?: string) {
     costs: string;
     provisional: boolean;
     sessions: LedgerSession[];
-    month_notes: Record<string, string>;
+    month_expenses: Record<string, { amount: number; note: string }>;
   }>(sql`
     WITH totals AS (
       SELECT count(DISTINCT date_trunc('month', played_on))::int AS month_count,
              count(*)::int AS session_count,
              coalesce(sum(revenue), 0) AS revenue,
-             coalesce(sum(court_cost::bigint + shuttle_cost + coalesce(water_cost, 0) + other_cost), 0) AS costs,
+             coalesce(sum(court_cost::bigint + shuttle_cost + coalesce(water_cost, 0) + other_cost), 0) + coalesce((
+               SELECT sum(n.expense_amount)
+               FROM ledger_month_notes n
+               WHERE EXISTS (
+                 SELECT 1 FROM ${ledgerSessions} s
+                 WHERE s.played_on >= n.month_start AND s.played_on < n.month_start + interval '1 month'
+               )
+             ), 0) AS costs,
              coalesce(bool_or(provisional), false) AS provisional
       FROM ${ledgerSessions}
     ), pagination AS (
@@ -86,9 +93,9 @@ export async function loadLedger(pageValue?: string) {
               AND s.played_on < months.first_day + interval '1 month'
            ), '[]'::jsonb) AS sessions,
            coalesce((
-             SELECT jsonb_object_agg(to_char(n.month_start, 'YYYY-MM'), n.note)
+             SELECT jsonb_object_agg(to_char(n.month_start, 'YYYY-MM'), jsonb_build_object('amount', n.expense_amount, 'note', n.note))
              FROM months JOIN ledger_month_notes n ON n.month_start = months.first_day
-           ), '{}'::jsonb) AS month_notes
+           ), '{}'::jsonb) AS month_expenses
     FROM totals CROSS JOIN pagination
   `);
   const [row] = result.rows;
@@ -111,9 +118,9 @@ export async function loadLedger(pageValue?: string) {
     months: Array.from(months, ([month, sessions]) => ({
       month,
       sessions,
-      note: row.month_notes[month],
+      expense: row.month_expenses[month],
       revenue: sessions.reduce((sum, session) => sum + session.revenue, 0),
-      costs: sessions.reduce((sum, session) => sum + sessionCosts(session), 0),
+      costs: sessions.reduce((sum, session) => sum + sessionCosts(session), row.month_expenses[month]?.amount ?? 0),
       provisional: sessions.some((session) => session.provisional),
     })),
   };

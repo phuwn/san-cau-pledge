@@ -158,11 +158,6 @@ function MonthDetails({ data }: { data: LedgerMonth }) {
           <span>Chi <Amount value={data.costs} /></span>
         </div>
 
-        {data.note && <section className="rounded-xl border border-[#dce5d8] bg-[#f6f8f4] p-4">
-          <h3 className="font-bold">Ghi chú tháng</h3>
-          <p className="mt-2 whitespace-pre-line text-sm text-[#496357]">{data.note}</p>
-        </section>}
-
         <section aria-labelledby={`sessions-${data.month}`}>
           <h3 id={`sessions-${data.month}`} className="font-bold">Từng buổi</h3>
           {data.sessions.some((session) => session.attendees.length > 0) &&
@@ -175,6 +170,14 @@ function MonthDetails({ data }: { data: LedgerMonth }) {
             </ul>}
           <div className="mt-3 space-y-2">
             {data.sessions.map((session) => <SessionDetails key={session.playedOn} session={session} />)}
+            {data.expense && <details className="group/expense rounded-xl border border-[#dce5d8] bg-white">
+              <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 rounded-xl bg-[#f3f7f1] px-4 py-3 hover:bg-[#eaf2e8] group-open/expense:rounded-b-none [&::-webkit-details-marker]:hidden">
+                <span className="font-bold">Chi phí phát sinh</span>
+                <strong className="text-sm sm:text-base"><Amount value={-data.expense.amount} signed /></strong>
+                <span aria-hidden="true" className="text-[#496357] group-open/expense:rotate-180">⌄</span>
+              </summary>
+              <p className="whitespace-pre-line border-t border-[#e4ebe1] p-4 text-sm text-[#496357]">{data.expense.note}</p>
+            </details>}
           </div>
         </section>
       </div>
