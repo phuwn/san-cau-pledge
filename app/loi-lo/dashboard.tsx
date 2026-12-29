@@ -64,6 +64,11 @@ function Amount({ value, signed = false }: { value: number; signed?: boolean }) 
 function SessionDetails({ session }: { session: LedgerMonth["sessions"][number] }) {
   const costs = sessionCosts(session);
   const { pollVotes } = session;
+  const pollAttendees = Array.from(new Set([
+    ...(pollVotes?.going ?? []), ...(pollVotes?.bringing ?? []), ...(pollVotes?.guests ?? []),
+  ])).filter((name) => !session.attendees.includes(name)).sort(nameOrder.compare);
+  const pollAbsences = (pollVotes?.away ?? [])
+    .filter((name) => !session.paidAbsences.some((entry) => entry.name === name));
   const attendees = Array.from(new Set(session.attendees)).sort(nameOrder.compare);
   const unnamedAttendees = session.attendanceCount - attendees.reduce(
     (count, name) => count + (Object.hasOwn(session.attendeeGroupSizes, name) ? session.attendeeGroupSizes[name] : 1), 0,
@@ -110,6 +115,10 @@ function SessionDetails({ session }: { session: LedgerMonth["sessions"][number] 
             <h4 className="text-sm font-bold">Người lên sân</h4>
             {attendees.length > 0 && <NameBadges names={attendees} plans={session.attendeePlans} groupSizes={session.attendeeGroupSizes} />}
             {unnamedAttendees > 0 && <p className="mt-2 text-sm text-[#496357]">{unnamedAttendees} người chưa ghi tên.</p>}
+            {pollAttendees.length > 0 && <div className="mt-3">
+              <p className="text-xs font-semibold text-[#496357]">Đăng ký theo poll</p>
+              <NameBadges names={pollAttendees} />
+            </div>}
             {session.attendanceCount === 0 && <p className="mt-2 text-sm text-[#496357]">Buổi này không có người lên sân.</p>}
           </section>
 
@@ -137,24 +146,12 @@ function SessionDetails({ session }: { session: LedgerMonth["sessions"][number] 
             {unnamedAbsences > 0 && <p className="mt-2 text-sm text-[#496357]">{unnamedAbsences} người chưa ghi tên.</p>}
             {session.paidAbsences.length === 0 && unnamedAbsences === 0 &&
               <p className="mt-2 text-sm text-[#496357]">Sổ chưa ghi nhận trường hợp nào.</p>}
+            {pollAbsences.length > 0 && <div className="mt-3">
+              <p className="text-xs font-semibold text-[#496357]">Chọn nghỉ trên poll · Chưa đối chiếu tiền đóng</p>
+              <NameBadges names={pollAbsences} />
+            </div>}
           </section>
         </div>
-
-        {pollVotes && <section className="rounded-lg border border-[#dce5d8] p-3">
-          <h4 className="text-sm font-bold">Bình chọn Messenger</h4>
-          <div className="mt-3 grid gap-4 md:grid-cols-3">
-            {([
-              ["going", "Chọn lên sân"],
-              ["bringing", "Chọn dẫn bạn"],
-              ["away", "Chọn nghỉ"],
-            ] as const).map(([key, label]) => (
-              <div key={key}>
-                <h5 className="text-sm font-semibold">{label} · {pollVotes[key].length}</h5>
-                {pollVotes[key].length > 0 && <NameBadges names={pollVotes[key]} />}
-              </div>
-            ))}
-          </div>
-        </section>}
 
         {session.note && <p className="rounded-lg bg-[#f6f8f4] p-3 text-sm text-[#496357]">{session.note}</p>}
       </div>

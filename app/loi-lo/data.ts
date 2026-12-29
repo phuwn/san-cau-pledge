@@ -14,7 +14,7 @@ type LedgerSession = {
   attendeePlans: Partial<Record<string, Plan>>;
   freeAttendeeCount: number | null;
   freeAttendees: string[];
-  pollVotes: { going: string[]; bringing: string[]; away: string[] } | null;
+  pollVotes: { going: string[]; bringing: string[]; away: string[]; guests?: string[] } | null;
   paidAbsenceCount: number | null;
   paidAbsences: (typeof ledgerSessions.$inferSelect)["paidAbsences"];
   revenue: number;
