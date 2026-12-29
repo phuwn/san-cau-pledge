@@ -55,17 +55,18 @@ export async function loadLedger(pageValue?: string) {
       FROM ${ledgerSessions} s
       CROSS JOIN LATERAL (
         SELECT coalesce(sum(qty) FILTER (WHERE absent), 0)::bigint AS absent,
-               coalesce(sum(qty * CASE plan
+               coalesce(sum(qty * coalesce(deposit - ${rates.dropin}::bigint, CASE plan
                  WHEN 'full' THEN ${rates.full - rates.dropin}::bigint
                  WHEN 'flex' THEN ${rates.flex - rates.dropin}::bigint
-                 ELSE 0 END), 0)::bigint AS adjustment
+                 ELSE 0 END)), 0)::bigint AS adjustment
         FROM (
           SELECT s.attendee_plans ->> person AS plan,
                  coalesce((s.attendee_group_sizes ->> person)::int, 1)
-                   - (s.free_attendees ? person)::int AS qty, false AS absent
+                   - (s.free_attendees ? person)::int AS qty, false AS absent, null::bigint AS deposit
           FROM jsonb_array_elements_text(s.attendees) AS people(person)
           UNION ALL
-          SELECT entry ->> 'plan', coalesce((entry ->> 'count')::int, 1), true
+          SELECT entry ->> 'plan', coalesce((entry ->> 'count')::int, 1), true,
+                 (entry ->> 'depositPerPerson')::bigint
           FROM jsonb_array_elements(s.paid_absences) AS missing(entry)
         ) seats
       ) fees

@@ -65,7 +65,7 @@ function Amount({ value, signed = false }: { value: number; signed?: boolean }) 
 function SessionDetails({ session }: { session: LedgerMonth["sessions"][number] }) {
   const costs = sessionCosts(session);
   const attendees = Array.from(new Set(session.attendees)).sort(nameOrder.compare);
-  const { unnamed, unnamedAbsent, unnamedFree } = sessionFees(session);
+  const { payerCount, unnamed, unnamedAbsent, unnamedFree } = sessionFees(session);
   const freeAttendees = [...session.freeAttendees].sort(nameOrder.compare);
   const absenceNotes = session.paidAbsences.filter(({ note }) => note);
   const amounts = [
@@ -85,7 +85,7 @@ function SessionDetails({ session }: { session: LedgerMonth["sessions"][number] 
             <span className="font-bold">Buổi <time dateTime={session.playedOn}>{dayLabel(session.playedOn)}</time></span>
             {session.provisional && <span className="rounded-full bg-[#fff3d8] px-2 py-0.5 text-xs font-semibold text-[#785320]">Tạm tính</span>}
           </span>
-          <span className="mt-1 block text-sm text-[#496357]">{session.attendanceCount} người lên sân</span>
+          <span className="mt-1 block text-sm text-[#496357]">{payerCount} người đóng tiền</span>
         </span>
         <strong className="text-sm sm:text-base"><Amount value={session.revenue - costs} signed /></strong>
         <span aria-hidden="true" className="text-[#496357] group-open/session:rotate-180">⌄</span>
